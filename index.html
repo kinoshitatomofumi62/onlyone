@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>THE ONLY ONE — 50人対戦数学パズル (Firebase版)</title>
+  <!-- Firebase SDK v10 (compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <!-- Chart.js CDN (分布ヒストグラム用) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <!-- QRCode CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #0c1220;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --amber: #f59e0b;
+      --amber-light: #fcd34d;
+      --emerald: #10b981;
+      --emerald-light: #6ee7b7;
+      --sky: #38bdf8;
+      --rose: #ef4444;
+      --rose-light: #fda4af;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden { display: none !important; }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    .container {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Config Warning Banner */
+    .config-banner {
+      background: rgba(245, 158, 11, 0.15);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      padding: 10px 16px;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    /* Mode Selector */
+    .landing {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 16px;
+    }
+
+    .landing h1 {
+      font-size: clamp(2rem, 5vw, 3.25rem);
+      font-weight: 800;
+      margin: 0 0 12px;
+      letter-spacing: -0.02em;
+    }
+
+    .landing p.lead {
+      color: var(--muted);
+      font-size: 16px;
+      max-width: 680px;
+      margin: 0 0 32px;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .mode-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      text-align: left;
+      color: var(--text);
+    }
+
+    .mode-card:hover {
+      border-color: var(--amber);
+      background: #151e31;
+    }
+
+    .mode-card h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+
+    .mode-card p {
+      margin: 0 0 16px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .mode-card .cta {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--amber-light);
+    }
+
+    /* Host Header */
+    .topbar {
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: none;
+      color: #fff;
+      padding: 0;
+    }
+
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .meta-strip strong { color: #fff; }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .btn-ghost:hover { background: rgba(255,255,255,0.06); }
+
+    /* Host Layout */
+    .host-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 1120px) {
+      .host-grid {
+        grid-template-columns: 2fr 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .btn-primary {
+      background: var(--amber);
+      color: #090d16;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 10px;
+    }
+
+    .btn-emerald {
+      background: var(--emerald);
+      color: #06281e;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 10px;
+    }
+
+    .btn-rose {
+      background: var(--rose);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 10px;
+    }
+
+    .timer-presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .timer-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .timer-btn.active {
+      border-color: var(--amber);
+      color: var(--amber-light);
+      background: rgba(245, 158, 11, 0.15);
+    }
+
+    .progress-wrap {
+      margin-top: 14px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
+
+    .progress-bar {
+      height: 10px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--emerald);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    .countdown-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 16px;
+      text-align: right;
+    }
+
+    .countdown-val {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--amber-light);
+    }
+
+    .countdown-val.urgent { color: var(--rose-light); }
+
+    /* Stats Highlight Cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .stat-main {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .ban-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .ban-chip {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--amber-light);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* 10x10 Board */
+    .grid-10x10 {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .cell {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3px;
+      color: var(--text);
+      position: relative;
+    }
+
+    .cell .num {
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .cell .sub {
+      font-size: 9px;
+      line-height: 1;
+      margin-top: 3px;
+    }
+
+    .cell.prime {
+      border-color: rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .cell.prime-boost {
+      border-color: rgba(56, 189, 248, 0.75);
+      background: rgba(56, 189, 248, 0.18);
+    }
+
+    .cell.banned {
+      background: #0b0f18;
+      border-color: rgba(255, 255, 255, 0.05);
+      color: #475569;
+      text-decoration: line-through;
+    }
+
+    .cell.res-unique {
+      background: rgba(16, 185, 129, 0.24);
+      border-color: var(--emerald);
+      color: #ecfdf5;
+    }
+
+    .cell.res-newban {
+      background: rgba(245, 158, 11, 0.26);
+      border-color: var(--amber);
+      color: #fffbeb;
+    }
+
+    .cell.res-dup {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.7);
+      color: #ffe4e6;
+    }
+
+    .cell.selected {
+      background: var(--amber);
+      border-color: #fde68a;
+      color: #090d16;
+      transform: scale(1.04);
+      font-weight: 800;
+    }
+
+    /* Leaderboard & Roster */
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 14px;
+    }
+
+    .lb-rank {
+      display: inline-flex;
+      width: 26px;
+      height: 26px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 700;
+      margin-right: 10px;
+    }
+
+    .lb-rank.r1 { background: var(--amber); color: #090d16; border-color: var(--amber); }
+    .lb-rank.r2 { background: #cbd5e1; color: #090d16; border-color: #cbd5e1; }
+    .lb-rank.r3 { background: #b45309; color: #fff; border-color: #b45309; }
+
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .roster-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .roster-item.done {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    /* Player Mobile Layout */
+    .player-shell {
+      max-width: 580px;
+      margin: 0 auto;
+      padding: 12px 10px 130px;
+    }
+
+    .player-sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(12, 18, 32, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+
+    .player-sticky-inner {
+      max-width: 580px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .bottom-confirm-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(9, 13, 22, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      padding: 12px;
+    }
+
+    .bottom-confirm-inner {
+      max-width: 580px;
+      margin: 0 auto;
+    }
+
+    .input-field {
+      width: 100%;
+      height: 48px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0 14px;
+      color: #fff;
+      font-size: 16px;
+    }
+
+    .input-field:focus {
+      outline: none;
+      border-color: var(--amber);
+    }
+
+    .outcome-box {
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .outcome-box.win {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.14);
+    }
+
+    .outcome-box.dup {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    .chart-box {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
+  </style>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
+<body>
+
+  <div id="config-warning" class="config-banner hidden">
+    <strong>Firebase設定が未入力です：</strong> HTML内の <code>firebaseConfig</code> をご自身のFirebaseプロジェクトの値に書き換えてください。
+  </div>
+
+  <!-- 1. モード選択画面 -->
+  <section id="view-landing" class="landing hidden">
+    <p class="mono" style="color: var(--amber-light); font-size: 13px; margin-bottom: 8px;">
+      50-PLAYER REAL-TIME MATH STRATEGY GAME
+    </p>
+    <h1>THE ONLY ONE</h1>
+    <p class="lead">
+      1〜100の整数から1つを選び、他の誰とも被らなければ得点獲得。第3R以降は素数1.5倍ボーナス、第4Rは2倍、第5Rは3倍。さらに毎ラウンド上位最大10個の成功数字が永久封印（BAN）されます。
+    </p>
+    <div class="mode-grid">
+      <button type="button" class="mode-card" onclick="switchMode('host')">
+        <h2>ホスト画面（Surface・投影用）</h2>
+        <p>会場スクリーン向け。進行コントロール、タイマー、10×10全体盤面、分布ヒストグラム、トップ10ランキングを表示します。</p>
+        <span class="cta">ホスト画面を起動 →</span>
+      </button>
+      <button type="button" class="mode-card" onclick="switchMode('player')">
+        <h2>プレイヤー画面（スマホ入力用）</h2>
+        <p>参加者スマホ向け。ニックネーム参加、2段階誤操作防止タップ、BAN表示、個人結果通知に対応します。</p>
+        <span class="cta">プレイヤー画面を起動 →</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 2. ホスト画面 -->
+  <section id="view-host" class="hidden">
+    <header class="topbar">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button type="button" class="btn-ghost" onclick="switchMode(null)">← 戻る</button>
+        <span class="brand">THE ONLY ONE</span>
+      </div>
+      <div class="meta-strip">
+        <span class="mono"><strong id="h-round">ROUND 1 / 5</strong></span>
+        <span>·</span>
+        <span id="h-mult-label">基本倍率 1倍 / 素数ボーナス なし</span>
+        <span>·</span>
+        <span class="mono">参加中: <strong id="h-player-count">0</strong> / 50人</span>
+        <span>·</span>
+        <span>BAN済み: <strong id="h-ban-count" class="mono">0</strong>個</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-primary" style="padding:8px 14px; font-size:12px;" onclick="openQrModal()">参加QRコード</button>
+        <button type="button" class="btn-ghost" onclick="copyPlayerUrl()">参加URLコピー</button>
+        <button type="button" class="btn-ghost" onclick="switchMode('player')">スマホ画面へ</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="host-grid">
+        <!-- Main Stage -->
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <!-- Control Panel -->
+          <div class="card">
+            <div class="controls-row">
+              <div>
+                <div style="font-size:12px; color:var(--muted);">
+                  ステータス: <strong id="h-phase-label" style="color:var(--amber-light);">受付待機中</strong>
+                </div>
+                <h2 id="h-stage-title" style="margin:4px 0 0; font-size:24px;">第1ラウンド</h2>
+              </div>
+              <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                <div id="h-timer-box" class="countdown-box hidden">
+                  <div style="font-size:11px; color:var(--muted);">残り時間</div>
+                  <div id="h-timer-val" class="countdown-val mono">45s</div>
+                </div>
+                <button id="btn-start-round" type="button" class="btn-emerald" onclick="hostStartRound()">ラウンド開始（受付開始）</button>
+                <button id="btn-tally-round" type="button" class="btn-rose hidden" onclick="hostTallyRound()">締切＆集計</button>
+                <button id="btn-next-round" type="button" class="btn-primary hidden" onclick="hostNextRound()">次のラウンドへ</button>
+                <button type="button" class="btn-ghost" onclick="hostResetConfirm()">ゲームリセット</button>
+              </div>
+            </div>
+
+            <div class="timer-presets">
+              <span style="font-size:12px; color:var(--muted); margin-right:4px;">制限時間:</span>
+              <button type="button" class="timer-btn" data-sec="0" onclick="hostSetTimer(0)">手動締切</button>
+              <button type="button" class="timer-btn" data-sec="30" onclick="hostSetTimer(30)">30秒</button>
+              <button type="button" class="timer-btn active" data-sec="45" onclick="hostSetTimer(45)">45秒</button>
+              <button type="button" class="timer-btn" data-sec="60" onclick="hostSetTimer(60)">60秒</button>
+              <button type="button" class="timer-btn" data-sec="90" onclick="hostSetTimer(90)">90秒</button>
+            </div>
+
+            <div class="progress-wrap">
+              <div class="progress-label">
+                <span>回答完了進捗</span>
+                <span id="h-progress-text" class="mono">回答完了: 0 / 0人</span>
+              </div>
+              <div class="progress-bar">
+                <div id="h-progress-fill" class="progress-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Results & Chart -->
+          <div id="h-results-section" class="hidden">
+            <div class="stats-grid">
+              <div class="stat-card" style="border-color: rgba(16,185,129,0.35);">
+                <div class="stat-label" style="color:var(--emerald-light);">今回の最高得点獲得者</div>
+                <div id="h-top-winner" class="stat-main">—</div>
+                <div id="h-top-winner-sub" class="stat-sub"></div>
+              </div>
+              <div class="stat-card" style="border-color: rgba(239,68,68,0.35);">
+                <div class="stat-label" style="color:var(--rose-light);">最も重複が集中した数字</div>
+                <div id="h-most-collided" class="stat-main">—</div>
+                <div id="h-most-collided-sub" class="stat-sub"></div>
+              </div>
+              <div class="stat-card" style="border-color: rgba(245,158,11,0.35);">
+                <div class="stat-label" style="color:var(--amber-light);">新たに封印された数字（上位最大10個）</div>
+                <div id="h-newly-banned" class="ban-chips"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">選択数字の分布ヒストグラム（1〜100）</div>
+              <div class="chart-box">
+                <canvas id="h-histogram-canvas"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- 10x10 Master Board -->
+          <div class="card">
+            <div class="card-title">
+              <span>全体盤面（1〜100）</span>
+              <span style="font-size:12px; font-weight:500; color:var(--muted);">取消線: BAN済み</span>
+            </div>
+            <div id="h-board" class="grid-10x10"></div>
+          </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <div class="card">
+            <div class="card-title">
+              <span>トップ10 ランキング</span>
+              <span id="h-lb-sub" class="mono" style="font-size:12px; color:var(--muted);">0人</span>
+            </div>
+            <div id="h-leaderboard"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>参加者リスト</span>
+              <span id="h-roster-count" class="mono" style="font-size:12px; color:var(--muted);">0 / 50人</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px; background:var(--surface-2); border:1px solid rgba(245,158,11,0.3); border-radius:12px; padding:10px; margin-bottom:12px;">
+              <canvas id="h-qr-inline" style="width:76px; height:76px; background:#fff; border-radius:8px; flex-shrink:0; cursor:pointer;" onclick="openQrModal()"></canvas>
+              <div style="min-width:0;">
+                <div style="font-size:12px; font-weight:700; color:var(--amber-light);">スマホ参加QRコード</div>
+                <div style="font-size:11px; color:var(--muted); margin-top:2px;">スキャンでプレイヤー画面が開きます</div>
+                <button type="button" class="btn-ghost" style="margin-top:6px; padding:4px 10px; font-size:11px;" onclick="openQrModal()">大きく表示</button>
+              </div>
+            </div>
+            <div id="h-roster" class="roster-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QR拡大モーダル -->
+    <div id="h-qr-modal" class="hidden" style="position:fixed; inset:0; z-index:60; background:rgba(0,0,0,0.8); display:flex; align-items:center; justify-content:center; padding:16px;">
+      <div class="card" style="max-width:380px; width:100%; text-align:center; position:relative; padding:24px;">
+        <button type="button" class="btn-ghost" style="position:absolute; top:12px; right:12px; padding:4px 10px;" onclick="closeQrModal()">閉じる</button>
+        <h3 style="margin:0 0 6px; font-size:18px;">プレイヤー参加用QRコード</h3>
+        <p style="margin:0 0 16px; font-size:12px; color:var(--muted);">スマホのカメラで読み取ってください</p>
+        <canvas id="h-qr-modal-canvas" style="background:#fff; border-radius:12px; padding:8px; margin:0 auto; display:block;"></canvas>
+        <div style="margin-top:14px; display:flex; gap:8px;">
+          <input id="h-qr-url-input" class="input-field mono" style="height:36px; font-size:11px;" readonly />
+          <button type="button" class="btn-primary" style="padding:0 12px; font-size:12px; flex-shrink:0;" onclick="copyPlayerUrl()">コピー</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. プレイヤー画面 -->
+  <section id="view-player" class="hidden">
+    <!-- Entry -->
+    <div id="p-entry" class="landing" style="max-width:460px;">
+      <div style="margin-bottom:14px;">
+        <button type="button" class="btn-ghost" onclick="switchMode(null)">← 戻る</button>
+      </div>
+      <div class="card" style="padding:24px;">
+        <h2 style="margin:0 0 8px; font-size:22px;">THE ONLY ONE に参加</h2>
+        <p style="margin:0 0 20px; font-size:13px; color:var(--muted);">
+          ニックネームを入力してください。リロードしても同じIDと累計スコアが保持されます。
+        </p>
+        <form onsubmit="playerJoin(event)">
+          <input id="p-name-input" class="input-field" type="text" maxlength="20" required placeholder="ニックネーム（例: たろう）" />
+          <button type="submit" class="btn-primary" style="width:100%; height:48px; margin-top:14px; font-size:15px;">
+            エントリーする
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Controller -->
+    <div id="p-controller" class="hidden">
+      <div class="player-sticky-header">
+        <div class="player-sticky-inner">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            <button type="button" class="btn-ghost" style="padding:6px 10px;" onclick="switchMode(null)">← 戻る</button>
+            <div style="min-width:0;">
+              <div style="font-size:14px; font-weight:700;">
+                <span id="p-me-name">Player</span>
+                <span id="p-me-rank" class="mono" style="color:var(--amber-light); margin-left:6px; font-size:12px;">-位</span>
+              </div>
+              <div id="p-round-info" class="mono" style="font-size:11px; color:var(--muted);">R1/5 · 1倍</div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div id="p-timer-pill" class="mono hidden" style="background:var(--bg); border:1px solid var(--border); padding:4px 8px; border-radius:6px; font-size:13px; font-weight:800; color:var(--amber-light);">45s</div>
+            <div style="text-align:right;">
+              <div style="font-size:10px; color:var(--muted);">累計スコア</div>
+              <div id="p-me-score" class="mono" style="font-size:18px; font-weight:800; color:var(--amber-light);">0 pt</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="player-shell">
+        <div id="p-lobby-box" class="outcome-box hidden" style="text-align:center;">
+          <div style="font-size:16px; font-weight:700;">第<span id="p-lobby-round">1</span>ラウンド 開始待機中</div>
+          <p style="margin:6px 0 0; font-size:12px; color:var(--muted);">ホストが受付を開始するまでお待ちください。</p>
+        </div>
+
+        <div id="p-submitted-box" class="outcome-box win hidden" style="text-align:center;">
+          <div style="font-size:12px; font-weight:700; color:var(--emerald-light);">回答完了（待機中）</div>
+          <div id="p-submitted-num" class="mono" style="font-size:38px; font-weight:800; margin:4px 0;">—</div>
+          <div id="p-submitted-pts" style="font-size:12px; color:var(--text);"></div>
+          <button type="button" class="btn-ghost" style="margin-top:12px;" onclick="playerEnableEdit()">締切前に数字を変更する</button>
+        </div>
+
+        <div id="p-outcome-box" class="outcome-box hidden"></div>
+
+        <div id="p-grid-card" class="card" style="padding:12px;">
+          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:10px;">
+            <strong>1〜100から選択</strong>
+            <span style="color:var(--muted);">取消線: BAN不可</span>
+          </div>
+          <div id="p-board" class="grid-10x10"></div>
+        </div>
+      </div>
+
+      <div id="p-confirm-bar" class="bottom-confirm-bar hidden">
+        <div class="bottom-confirm-inner">
+          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:8px;">
+            <span id="p-select-preview" style="color:var(--muted);">数字をタップして選択してください</span>
+            <span id="p-score-preview" class="mono" style="color:var(--emerald-light); font-weight:700;"></span>
+          </div>
+          <button id="btn-confirm-num" type="button" class="btn-primary" style="width:100%; height:48px; font-size:15px;" disabled onclick="playerConfirmNumber()">
+            この数字で確定する
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // =========================================================================
+    // 1. Firebase 設定（ご自身のFirebaseプロジェクトの値に書き換えてください）
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const isPlaceholderConfig =
+      !firebaseConfig.apiKey ||
+      firebaseConfig.apiKey === "YOUR_API_KEY" ||
+      !firebaseConfig.databaseURL ||
+      firebaseConfig.databaseURL.includes("YOUR_PROJECT_ID");
+
+    if (isPlaceholderConfig) {
+      document.getElementById("config-warning").classList.remove("hidden");
+    }
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const ROOM_REF = db.ref("the_only_one_game");
+
+    // =========================================================================
+    // 2. ゲーム定数 & 数学ロジック（厳守）
+    // =========================================================================
+    const TOTAL_ROUNDS = 5;
+    const ROUND_CONFIGS = [
+      { round: 1, base: 1, prime: false },
+      { round: 2, base: 1, prime: false },
+      { round: 3, base: 1, prime: true },
+      { round: 4, base: 2, prime: true },
+      { round: 5, base: 3, prime: true }
+    ];
+
+    function getRoundConfig(round) {
+      return ROUND_CONFIGS[Math.max(0, Math.min(TOTAL_ROUNDS - 1, round - 1))];
+    }
+
+    function isPrime(n) {
+      if (!Number.isInteger(n) || n < 2) return false;
+      if (n === 2) return true;
+      if (n % 2 === 0) return false;
+      for (let i = 3; i * i <= n; i += 2) {
+        if (n % i === 0) return false;
+      }
+      return true;
+    }
+
+    function calculateScore(num, round) {
+      const cfg = getRoundConfig(round);
+      const primeMult = (cfg.prime && isPrime(num)) ? 1.5 : 1;
+      return Math.floor(num * cfg.base * primeMult);
+    }
+
+    // =========================================================================
+    // 3. クライアント状態管理
+    // =========================================================================
+    const LS_ID = "onlyone_fb_player_id";
+    const LS_NAME = "onlyone_fb_player_name";
+
+    let currentMode = new URLSearchParams(window.location.search).get("mode");
+    let localPlayerId = localStorage.getItem(LS_ID);
+    let localPlayerName = localStorage.getItem(LS_NAME);
+    let selectedNum = null;
+    let editingSubmission = false;
+    let chartInstance = null;
+    let countdownInterval = null;
+    let autoTallyFiredForRound = null;
+
+    let gameState = {
+      meta: {
+        round: 1,
+        phase: "LOBBY",
+        timerDuration: 45,
+        roundEndsAt: null,
+        bannedNumbers: [],
+        latestResult: null
+      },
+      players: {},
+      submissions: {}
+    };
+
+    function switchMode(mode) {
+      currentMode = mode;
+      const url = new URL(window.location.href);
+      if (mode) url.searchParams.set("mode", mode);
+      else url.searchParams.delete("mode");
+      window.history.replaceState({}, "", url.toString());
+      render();
+    }
+
+    function getPlayerJoinUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.set("mode", "player");
+      return url.toString();
+    }
+
+    function copyPlayerUrl() {
+      const urlStr = getPlayerJoinUrl();
+      navigator.clipboard.writeText(urlStr).then(() => {
+        alert("プレイヤー参加URLをコピーしました:\n" + urlStr);
+      }).catch(() => {});
+    }
+
+    function openQrModal() {
+      document.getElementById("h-qr-modal").classList.remove("hidden");
+      renderQrCodes();
+    }
+
+    function closeQrModal() {
+      document.getElementById("h-qr-modal").classList.add("hidden");
+    }
+
+    function renderQrCodes() {
+      if (typeof QRCode === "undefined") return;
+      const urlStr = getPlayerJoinUrl();
+      const inputEl = document.getElementById("h-qr-url-input");
+      if (inputEl) inputEl.value = urlStr;
+      const inlineCanvas = document.getElementById("h-qr-inline");
+      if (inlineCanvas) {
+        QRCode.toCanvas(inlineCanvas, urlStr, { width: 76, margin: 1 }, function() {});
+      }
+      const modalCanvas = document.getElementById("h-qr-modal-canvas");
+      if (modalCanvas) {
+        QRCode.toCanvas(modalCanvas, urlStr, { width: 240, margin: 2 }, function() {});
+      }
+    }
+
+    // =========================================================================
+    // 4. Firebase Realtime Database リアルタイム購読
+    // =========================================================================
+    ROOM_REF.on("value", (snapshot) => {
+      const val = snapshot.val() || {};
+      gameState.meta = Object.assign({
+        round: 1,
+        phase: "LOBBY",
+        timerDuration: 45,
+        roundEndsAt: null,
+        bannedNumbers: [],
+        latestResult: null
+      }, val.meta || {});
+      if (!Array.isArray(gameState.meta.bannedNumbers)) {
+        gameState.meta.bannedNumbers = gameState.meta.bannedNumbers ? Object.values(gameState.meta.bannedNumbers) : [];
+      }
+      gameState.players = val.players || {};
+      const roundKey = "r" + gameState.meta.round;
+      gameState.submissions = (val.submissions && val.submissions[roundKey]) ? val.submissions[roundKey] : {};
+
+      if (gameState.meta.phase !== "OPEN") {
+        editingSubmission = false;
+        if (gameState.meta.phase === "LOBBY") selectedNum = null;
+      }
+
+      ensureLocalPlayerExists();
+      render();
+    });
+
+    function ensureLocalPlayerExists() {
+      if (currentMode === "player" && localPlayerId && localPlayerName && !gameState.players[localPlayerId]) {
+        ROOM_REF.child("players/" + localPlayerId).set({
+          id: localPlayerId,
+          name: localPlayerName,
+          score: 0,
+          lastRoundDelta: 0,
+          joinedAt: Date.now()
+        });
+      }
+    }
+
+    // =========================================================================
+    // 5. ホスト操作ロジック
+    // =========================================================================
+    function hostSetTimer(sec) {
+      if (gameState.meta.phase === "OPEN") return;
+      ROOM_REF.child("meta/timerDuration").set(sec);
+    }
+
+    function hostStartRound() {
+      if (gameState.meta.phase === "OPEN" || gameState.meta.phase === "FINISHED") return;
+      const round = gameState.meta.round;
+      const dur = Number(gameState.meta.timerDuration || 0);
+      const endsAt = dur > 0 ? Date.now() + dur * 1000 : null;
+      autoTallyFiredForRound = null;
+
+      const updates = {};
+      updates["submissions/r" + round] = null;
+      updates["meta/phase"] = "OPEN";
+      updates["meta/roundEndsAt"] = endsAt;
+      Object.keys(gameState.players).forEach((pid) => {
+        updates["players/" + pid + "/lastRoundDelta"] = 0;
+      });
+      ROOM_REF.update(updates);
+    }
+
+    function hostTallyRound() {
+      if (gameState.meta.phase !== "OPEN") return;
+      const round = gameState.meta.round;
+      const cfg = getRoundConfig(round);
+      const players = gameState.players;
+      const subs = gameState.submissions;
+
+      const buckets = {};
+      Object.keys(subs).forEach((pid) => {
+        const p = players[pid];
+        const num = Number(subs[pid] && subs[pid].number);
+        if (!p || !Number.isInteger(num) || num < 1 || num > 100) return;
+        if (!buckets[num]) buckets[num] = [];
+        buckets[num].push({ id: pid, name: p.name });
+      });
+
+      const uniqueWinners = [];
+      let mostCollided = null;
+      const bucketSummary = {};
+
+      Object.keys(buckets).forEach((numStr) => {
+        const num = Number(numStr);
+        const list = buckets[num];
+        const count = list.length;
+        const isUnique = count === 1;
+        const pts = isUnique ? calculateScore(num, round) : 0;
+
+        bucketSummary[num] = {
+          number: num,
+          count: count,
+          isUnique: isUnique,
+          pointsAwarded: pts,
+          playerNames: list.map((x) => x.name)
+        };
+
+        if (isUnique) {
+          uniqueWinners.push({
+            playerId: list[0].id,
+            playerName: list[0].name,
+            number: num,
+            points: pts,
+            isPrime: isPrime(num)
+          });
+        } else {
+          if (!mostCollided || count > mostCollided.count || (count === mostCollided.count && num > mostCollided.number)) {
+            mostCollided = {
+              number: num,
+              count: count,
+              playerNames: list.map((x) => x.name)
+            };
+          }
+        }
+      });
+
+      // 獲得スコア降順・同点は数字が大きい順で上位最大10個をBAN
+      uniqueWinners.sort((a, b) => (b.points - a.points) || (b.number - a.number));
+      const newlyBanned = uniqueWinners.slice(0, 10).map((w) => w.number);
+      const newlyBannedSet = new Set(newlyBanned);
+      const nextBanned = Array.from(new Set([...(gameState.meta.bannedNumbers || []), ...newlyBanned])).sort((a, b) => a - b);
+
+      const playerOutcomes = {};
+      const updates = {};
+
+      Object.keys(players).forEach((pid) => {
+        const p = players[pid];
+        const sub = subs[pid];
+        const chosen = sub ? Number(sub.number) : null;
+        if (!chosen) {
+          updates["players/" + pid + "/lastRoundDelta"] = 0;
+          playerOutcomes[pid] = { number: null, status: "NONE", points: 0, collisionCount: 0, collidedWith: [], wasBanned: false };
+        } else {
+          const list = buckets[chosen] || [];
+          if (list.length === 1) {
+            const pts = calculateScore(chosen, round);
+            updates["players/" + pid + "/score"] = (p.score || 0) + pts;
+            updates["players/" + pid + "/lastRoundDelta"] = pts;
+            playerOutcomes[pid] = {
+              number: chosen,
+              status: "UNIQUE",
+              points: pts,
+              collisionCount: 1,
+              collidedWith: [],
+              wasBanned: newlyBannedSet.has(chosen)
+            };
+          } else {
+            updates["players/" + pid + "/lastRoundDelta"] = 0;
+            playerOutcomes[pid] = {
+              number: chosen,
+              status: "DUPLICATE",
+              points: 0,
+              collisionCount: list.length,
+              collidedWith: list.filter((x) => x.id !== pid).map((x) => x.name),
+              wasBanned: false
+            };
+          }
+        }
+      });
+
+      updates["meta/phase"] = "RESULTS";
+      updates["meta/roundEndsAt"] = null;
+      updates["meta/bannedNumbers"] = nextBanned;
+      updates["meta/latestResult"] = {
+        round: round,
+        baseMultiplier: cfg.base,
+        primeBonus: cfg.prime,
+        topWinner: uniqueWinners[0] || null,
+        mostCollided: mostCollided,
+        newlyBanned: newlyBanned,
+        buckets: bucketSummary,
+        playerOutcomes: playerOutcomes
+      };
+
+      ROOM_REF.update(updates);
+    }
+
+    function hostNextRound() {
+      if (gameState.meta.phase !== "RESULTS") return;
+      const cur = gameState.meta.round;
+      if (cur < TOTAL_ROUNDS) {
+        const updates = {};
+        updates["meta/round"] = cur + 1;
+        updates["meta/phase"] = "LOBBY";
+        Object.keys(gameState.players).forEach((pid) => {
+          updates["players/" + pid + "/lastRoundDelta"] = 0;
+        });
+        ROOM_REF.update(updates);
+      } else {
+        ROOM_REF.child("meta/phase").set("FINISHED");
+      }
+    }
+
+    function hostResetConfirm() {
+      const resetAll = confirm("ゲームをリセットしますか？\n「OK」でスコア・BAN・ラウンドを初期化します（参加者リストも消す場合は次で選択してください）。");
+      if (!resetAll) return;
+      const clearPlayers = confirm("参加者リストも全員クリアしますか？\nOK = 全員クリア / キャンセル = 参加者は維持してスコアのみ0にする");
+      const updates = {};
+      updates["meta"] = {
+        round: 1,
+        phase: "LOBBY",
+        timerDuration: gameState.meta.timerDuration || 45,
+        roundEndsAt: null,
+        bannedNumbers: [],
+        latestResult: null
+      };
+      updates["submissions"] = null;
+      if (clearPlayers) {
+        updates["players"] = null;
+      } else {
+        Object.keys(gameState.players).forEach((pid) => {
+          updates["players/" + pid + "/score"] = 0;
+          updates["players/" + pid + "/lastRoundDelta"] = 0;
+        });
+      }
+      ROOM_REF.update(updates);
+    }
+
+    // =========================================================================
+    // 6. プレイヤー操作ロジック
+    // =========================================================================
+    function playerJoin(e) {
+      e.preventDefault();
+      const input = document.getElementById("p-name-input");
+      const name = input.value.trim().slice(0, 20);
+      if (!name) return;
+      if (!localPlayerId) {
+        localPlayerId = "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+      }
+      localPlayerName = name;
+      localStorage.setItem(LS_ID, localPlayerId);
+      localStorage.setItem(LS_NAME, name);
+
+      ROOM_REF.child("players/" + localPlayerId).set({
+        id: localPlayerId,
+        name: name,
+        score: (gameState.players[localPlayerId] && gameState.players[localPlayerId].score) || 0,
+        lastRoundDelta: 0,
+        joinedAt: Date.now()
+      }).then(() => render());
+    }
+
+    function playerSelectNumber(num) {
+      const bannedSet = new Set(gameState.meta.bannedNumbers || []);
+      if (gameState.meta.phase !== "OPEN" || bannedSet.has(num)) return;
+      selectedNum = num;
+      renderPlayer();
+    }
+
+    function playerConfirmNumber() {
+      if (selectedNum === null || !localPlayerId || gameState.meta.phase !== "OPEN") return;
+      const bannedSet = new Set(gameState.meta.bannedNumbers || []);
+      if (bannedSet.has(selectedNum)) return;
+      const roundKey = "r" + gameState.meta.round;
+      ROOM_REF.child("submissions/" + roundKey + "/" + localPlayerId).set({
+        playerId: localPlayerId,
+        number: selectedNum,
+        submittedAt: Date.now()
+      }).then(() => {
+        editingSubmission = false;
+        renderPlayer();
+      });
+    }
+
+    function playerEnableEdit() {
+      const sub = gameState.submissions[localPlayerId];
+      selectedNum = sub ? Number(sub.number) : null;
+      editingSubmission = true;
+      renderPlayer();
+    }
+
+    // =========================================================================
+    // 7. 描画ロジック
+    // =========================================================================
+    function getLeaderboard() {
+      const list = Object.values(gameState.players || {});
+      list.sort((a, b) => (b.score - a.score) || (a.joinedAt - b.joinedAt));
+      let rank = 1;
+      return list.map((p, i) => {
+        if (i > 0 && p.score < list[i - 1].score) rank = i + 1;
+        return { rank, player: p };
+      });
+    }
+
+    function render() {
+      document.getElementById("view-landing").classList.toggle("hidden", currentMode !== null);
+      document.getElementById("view-host").classList.toggle("hidden", currentMode !== "host");
+      document.getElementById("view-player").classList.toggle("hidden", currentMode !== "player");
+
+      if (currentMode === "host") renderHost();
+      if (currentMode === "player") renderPlayer();
+      updateCountdownLoop();
+    }
+
+    function renderHost() {
+      const meta = gameState.meta;
+      const cfg = getRoundConfig(meta.round);
+      const players = Object.values(gameState.players || {});
+      const subs = gameState.submissions || {};
+      const bannedSet = new Set(meta.bannedNumbers || []);
+
+      document.getElementById("h-round").textContent = "ROUND " + meta.round + " / " + TOTAL_ROUNDS;
+      document.getElementById("h-mult-label").textContent =
+        "基本倍率 " + cfg.base + "倍 / 素数ボーナス " + (cfg.prime ? "1.5倍発動" : "なし");
+      document.getElementById("h-player-count").textContent = players.length;
+      document.getElementById("h-ban-count").textContent = bannedSet.size;
+
+      const phaseMap = { LOBBY: "受付待機中", OPEN: "回答受付中", RESULTS: "集計結果発表", FINISHED: "最終結果" };
+      document.getElementById("h-phase-label").textContent = phaseMap[meta.phase] || meta.phase;
+      document.getElementById("h-stage-title").textContent =
+        meta.phase === "FINISHED" ? "全5ラウンド終了 — 最終ランキング" : "第" + meta.round + "ラウンド";
+
+      document.getElementById("btn-start-round").classList.toggle("hidden", meta.phase !== "LOBBY");
+      document.getElementById("btn-tally-round").classList.toggle("hidden", meta.phase !== "OPEN");
+      const nextBtn = document.getElementById("btn-next-round");
+      nextBtn.classList.toggle("hidden", meta.phase !== "RESULTS");
+      nextBtn.textContent = meta.round < TOTAL_ROUNDS ? "次のラウンドへ" : "最終結果発表へ";
+
+      document.getElementById("h-timer-box").classList.toggle("hidden", meta.phase !== "OPEN");
+
+      document.querySelectorAll(".timer-btn").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.sec) === Number(meta.timerDuration));
+        btn.disabled = meta.phase === "OPEN";
+      });
+
+      const subCount = Object.keys(subs).length;
+      const pct = players.length > 0 ? Math.min(100, Math.round((subCount / players.length) * 100)) : 0;
+      document.getElementById("h-progress-text").textContent = "回答完了: " + subCount + " / " + players.length + "人 (" + pct + "%)";
+      document.getElementById("h-progress-fill").style.width = pct + "%";
+
+      // Results & Histogram
+      const res = meta.latestResult;
+      const showResults = meta.phase === "RESULTS" && res && res.round === meta.round;
+      document.getElementById("h-results-section").classList.toggle("hidden", !showResults);
+
+      const newBanSet = new Set((showResults && res.newlyBanned) ? res.newlyBanned : []);
+      if (showResults) {
+        if (res.topWinner) {
+          document.getElementById("h-top-winner").textContent = res.topWinner.playerName;
+          document.getElementById("h-top-winner-sub").textContent =
+            "+" + res.topWinner.points + " pt (数字: " + res.topWinner.number + ")";
+        } else {
+          document.getElementById("h-top-winner").textContent = "該当なし";
+          document.getElementById("h-top-winner-sub").textContent = "単独成功者なし";
+        }
+
+        if (res.mostCollided) {
+          document.getElementById("h-most-collided").textContent = res.mostCollided.number + " (" + res.mostCollided.count + "人)";
+          document.getElementById("h-most-collided-sub").textContent = (res.mostCollided.playerNames || []).join("、");
+        } else {
+          document.getElementById("h-most-collided").textContent = "重複なし";
+          document.getElementById("h-most-collided-sub").textContent = "";
+        }
+
+        const banWrap = document.getElementById("h-newly-banned");
+        banWrap.innerHTML = "";
+        if (res.newlyBanned && res.newlyBanned.length > 0) {
+          res.newlyBanned.forEach((n) => {
+            const sp = document.createElement("span");
+            sp.className = "ban-chip mono";
+            sp.textContent = n;
+            banWrap.appendChild(sp);
+          });
+        } else {
+          banWrap.innerHTML = '<span style="font-size:12px; color:var(--muted);">封印なし</span>';
+        }
+
+        renderHistogram(res.buckets || {}, newBanSet);
+      }
+
+      // 10x10 Board
+      const board = document.getElementById("h-board");
+      board.innerHTML = "";
+      for (let n = 1; n <= 100; n++) {
+        const div = document.createElement("div");
+        const banned = bannedSet.has(n);
+        const bucket = showResults && res.buckets ? res.buckets[n] : null;
+        let cls = "cell";
+        if (bucket) {
+          if (bucket.isUnique) cls += newBanSet.has(n) ? " res-newban" : " res-unique";
+          else cls += " res-dup";
+        } else if (banned) {
+          cls += " banned";
+        }
+        div.className = cls;
+
+        const numEl = document.createElement("span");
+        numEl.className = "num mono";
+        numEl.textContent = n;
+        div.appendChild(numEl);
+
+        const subEl = document.createElement("span");
+        subEl.className = "sub mono";
+        if (bucket) {
+          subEl.textContent = bucket.isUnique ? (newBanSet.has(n) ? "BAN!" : "+" + bucket.pointsAwarded) : "×" + bucket.count;
+        } else if (banned) {
+          subEl.textContent = "BAN";
+        }
+        div.appendChild(subEl);
+        board.appendChild(div);
+      }
+
+      // Top 10 Leaderboard
+      const lb = getLeaderboard();
+      document.getElementById("h-lb-sub").textContent = players.length + "人";
+      const lbWrap = document.getElementById("h-leaderboard");
+      lbWrap.innerHTML = "";
+      if (lb.length === 0) {
+        lbWrap.innerHTML = '<div style="font-size:13px; color:var(--muted); padding:16px 0; text-align:center;">参加者を待っています</div>';
+      } else {
+        lb.slice(0, 10).forEach((entry) => {
+          const row = document.createElement("div");
+          row.className = "lb-row";
+          const rankClass = entry.rank <= 3 ? " r" + entry.rank : "";
+          const deltaHtml = entry.player.lastRoundDelta > 0 ? '<span class="mono" style="color:var(--emerald-light); font-size:12px; margin-right:8px;">+' + entry.player.lastRoundDelta + '</span>' : "";
+          row.innerHTML =
+            '<div style="display:flex; align-items:center; min-width:0;">' +
+              '<span class="lb-rank mono' + rankClass + '">' + entry.rank + '</span>' +
+              '<span style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtml(entry.player.name) + '</span>' +
+            '</div>' +
+            '<div class="mono" style="flex-shrink:0;">' + deltaHtml + '<strong>' + (entry.player.score || 0) + '</strong> <span style="font-size:11px; color:var(--muted);">pt</span></div>';
+          lbWrap.appendChild(row);
+        });
+      }
+
+      // Roster
+      document.getElementById("h-roster-count").textContent = players.length + " / 50人";
+      renderQrCodes();
+      const rosterWrap = document.getElementById("h-roster");
+      rosterWrap.innerHTML = "";
+      players.forEach((p) => {
+        const hasSub = Boolean(subs[p.id]);
+        const item = document.createElement("div");
+        item.className = "roster-item" + (meta.phase === "OPEN" && hasSub ? " done" : "");
+        item.innerHTML =
+          '<span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtml(p.name) + '</span>' +
+          '<span class="mono" style="color:var(--muted); flex-shrink:0;">' + (meta.phase === "OPEN" ? (hasSub ? "済" : "…") : (p.score || 0) + "pt") + '</span>';
+        rosterWrap.appendChild(item);
+      });
+    }
+
+    function renderHistogram(buckets, newBanSet) {
+      const ctx = document.getElementById("h-histogram-canvas").getContext("2d");
+      const labels = [];
+      const data = [];
+      const colors = [];
+
+      for (let n = 1; n <= 100; n++) {
+        labels.push(String(n));
+        const b = buckets[n];
+        if (!b) {
+          data.push(0);
+          colors.push("rgba(148,163,184,0.12)");
+        } else {
+          data.push(b.count);
+          if (b.isUnique) {
+            colors.push(newBanSet.has(n) ? "#f59e0b" : "#10b981");
+          } else {
+            colors.push("#ef4444");
+          }
+        }
+      }
+
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: "選択人数",
+            data: data,
+            backgroundColor: colors,
+            borderRadius: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                afterLabel: function(context) {
+                  const n = Number(context.label);
+                  const b = buckets[n];
+                  if (!b) return "選択なし";
+                  return (b.isUnique ? "単独成功 +" + b.pointsAwarded + "pt" : "重複 0pt") + " (" + (b.playerNames || []).join(", ") + ")";
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: "#94a3b8", maxTicksLimit: 10 },
+              grid: { display: false }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: "#94a3b8", stepSize: 1 },
+              grid: { color: "rgba(255,255,255,0.06)" }
+            }
+          }
+        }
+      });
+    }
+
+    function renderPlayer() {
+      const me = localPlayerId ? gameState.players[localPlayerId] : null;
+      document.getElementById("p-entry").classList.toggle("hidden", Boolean(me));
+      document.getElementById("p-controller").classList.toggle("hidden", !me);
+      if (!me) return;
+
+      const meta = gameState.meta;
+      const cfg = getRoundConfig(meta.round);
+      const lb = getLeaderboard();
+      const myRank = lb.find((e) => e.player.id === me.id);
+      const bannedSet = new Set(meta.bannedNumbers || []);
+      const mySub = gameState.submissions[me.id];
+
+      document.getElementById("p-me-name").textContent = me.name;
+      document.getElementById("p-me-rank").textContent = myRank ? myRank.rank + "位 / " + lb.length + "人" : "-";
+      document.getElementById("p-me-score").textContent = (me.score || 0) + " pt";
+      document.getElementById("p-round-info").textContent =
+        "R" + meta.round + "/" + TOTAL_ROUNDS + " · " + cfg.base + "倍" + (cfg.prime ? " · 素数1.5倍" : "");
+
+      const showWaiting = meta.phase === "OPEN" && Boolean(mySub) && !editingSubmission;
+      const canSelect = meta.phase === "OPEN" && !showWaiting;
+
+      document.getElementById("p-lobby-box").classList.toggle("hidden", meta.phase !== "LOBBY");
+      document.getElementById("p-lobby-round").textContent = meta.round;
+      document.getElementById("p-timer-pill").classList.toggle("hidden", meta.phase !== "OPEN" || !meta.roundEndsAt);
+
+      document.getElementById("p-submitted-box").classList.toggle("hidden", !showWaiting);
+      if (showWaiting && mySub) {
+        const n = Number(mySub.number);
+        document.getElementById("p-submitted-num").textContent = n;
+        document.getElementById("p-submitted-pts").textContent =
+          "他のプレイヤーと被らなければ得点獲得（集計をお待ちください）";
+      }
+
+      const res = meta.latestResult;
+      const outcomeBox = document.getElementById("p-outcome-box");
+      if (meta.phase === "RESULTS" && res && res.round === meta.round && res.playerOutcomes && res.playerOutcomes[me.id]) {
+        const out = res.playerOutcomes[me.id];
+        outcomeBox.classList.remove("hidden", "win", "dup");
+        if (out.status === "UNIQUE") {
+          outcomeBox.classList.add("win");
+          outcomeBox.innerHTML =
+            '<div style="font-size:12px; font-weight:700; color:var(--emerald-light);">第' + meta.round + 'ラウンド結果</div>' +
+            '<div style="font-size:22px; font-weight:800; margin-top:4px;">成功！＋' + out.points + 'pt獲得！</div>' +
+            '<div style="font-size:12px; margin-top:4px;">数字「' + out.number + '」は単独成功でした。' + (out.wasBanned ? ' (上位BAN入り)' : '') + '</div>';
+        } else if (out.status === "DUPLICATE") {
+          outcomeBox.classList.add("dup");
+          outcomeBox.innerHTML =
+            '<div style="font-size:12px; font-weight:700; color:var(--rose-light);">第' + meta.round + 'ラウンド結果</div>' +
+            '<div style="font-size:22px; font-weight:800; margin-top:4px;">残念！' + out.collisionCount + '人と重複（0pt）</div>' +
+            '<div style="font-size:12px; margin-top:4px;">数字「' + out.number + '」が重複（' + escapeHtml((out.collidedWith || []).join("、")) + '）</div>';
+        } else {
+          outcomeBox.innerHTML =
+            '<div style="font-size:12px; color:var(--muted);">第' + meta.round + 'ラウンド結果</div>' +
+            '<div style="font-size:18px; font-weight:700; margin-top:4px;">未回答（0pt）</div>';
+        }
+      } else if (meta.phase === "FINISHED") {
+        outcomeBox.classList.remove("hidden", "win", "dup");
+        outcomeBox.innerHTML =
+          '<div style="text-align:center;">' +
+          '<div style="font-size:13px; color:var(--amber-light); font-weight:700;">最終順位</div>' +
+          '<div style="font-size:28px; font-weight:800; margin:4px 0;">第' + (myRank ? myRank.rank : "-") + '位</div>' +
+          '<div class="mono" style="font-size:22px; font-weight:800; color:var(--amber-light);">' + (me.score || 0) + ' pt</div>' +
+          '</div>';
+      } else {
+        outcomeBox.classList.add("hidden");
+      }
+
+      // Grid & Confirm Bar
+      document.getElementById("p-grid-card").classList.toggle("hidden", showWaiting || meta.phase === "FINISHED");
+      document.getElementById("p-confirm-bar").classList.toggle("hidden", !canSelect);
+
+      const board = document.getElementById("p-board");
+      board.innerHTML = "";
+      for (let n = 1; n <= 100; n++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const banned = bannedSet.has(n);
+        const isSel = selectedNum === n;
+        btn.disabled = banned || !canSelect;
+
+        let cls = "cell";
+        if (banned) cls += " banned";
+        else if (isSel) cls += " selected";
+        btn.className = cls;
+        btn.onclick = () => playerSelectNumber(n);
+
+        const numEl = document.createElement("span");
+        numEl.className = "num mono";
+        numEl.textContent = n;
+        btn.appendChild(numEl);
+
+        if (banned) {
+          const s = document.createElement("span");
+          s.className = "sub mono";
+          s.textContent = "BAN";
+          btn.appendChild(s);
+        }
+        board.appendChild(btn);
+      }
+
+      const confirmBtn = document.getElementById("btn-confirm-num");
+      const previewEl = document.getElementById("p-select-preview");
+      const scoreEl = document.getElementById("p-score-preview");
+      if (selectedNum !== null && canSelect) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "「" + selectedNum + "」で確定する";
+        previewEl.innerHTML = '選択中: <strong class="mono" style="color:var(--amber-light); font-size:15px;">' + selectedNum + '</strong>';
+        scoreEl.textContent = "基本倍率 " + cfg.base + "倍" + (cfg.prime ? "（素数なら1.5倍）" : "");
+      } else {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "数字を選択してください";
+        previewEl.textContent = "数字をタップして選択してください";
+        scoreEl.textContent = "";
+      }
+    }
+
+    function updateCountdownLoop() {
+      if (countdownInterval) clearInterval(countdownInterval);
+      if (gameState.meta.phase !== "OPEN" || !gameState.meta.roundEndsAt) return;
+
+      const tick = () => {
+        const rem = Math.max(0, Math.ceil((gameState.meta.roundEndsAt - Date.now()) / 1000));
+        const hVal = document.getElementById("h-timer-val");
+        if (hVal) {
+          hVal.textContent = rem + "s";
+          hVal.classList.toggle("urgent", rem <= 10);
+        }
+        const pPill = document.getElementById("p-timer-pill");
+        if (pPill) {
+          pPill.textContent = rem + "s";
+        }
+        if (rem <= 0 && currentMode === "host" && gameState.meta.phase === "OPEN" && autoTallyFiredForRound !== gameState.meta.round) {
+          autoTallyFiredForRound = gameState.meta.round;
+          hostTallyRound();
+        }
+      };
+
+      tick();
+      countdownInterval = setInterval(tick, 250);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, function(m) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m];
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
