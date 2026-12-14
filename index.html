@@ -771,9 +771,10 @@
         <p style="margin:0 0 20px; font-size:13px; color:var(--muted);">
           ニックネームを入力してください。リロードしても同じIDと累計スコアが保持されます。
         </p>
-        <form onsubmit="playerJoin(event)">
-          <input id="p-name-input" class="input-field" type="text" maxlength="20" required placeholder="ニックネーム（例: たろう）" />
-          <button type="submit" class="btn-primary" style="width:100%; height:48px; margin-top:14px; font-size:15px;">
+        <form onsubmit="playerJoin(event)" novalidate>
+          <input id="p-name-input" class="input-field" type="text" maxlength="20" placeholder="ニックネーム（例: たろう）" />
+          <div id="p-entry-error" class="hidden" style="margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid rgba(239,68,68,0.45); background:rgba(239,68,68,0.14); color:#fecaca; font-size:12px; line-height:1.5;"></div>
+          <button id="btn-p-join" type="submit" class="btn-primary" style="width:100%; height:48px; margin-top:14px; font-size:15px;">
             エントリーする
           </button>
         </form>
@@ -908,9 +909,12 @@
     const LS_ID = "onlyone_fb_player_id";
     const LS_NAME = "onlyone_fb_player_name";
 
+    function safeGetLS(k) { try { return localStorage.getItem(k); } catch { return null; } }
+    function safeSetLS(k, v) { try { localStorage.setItem(k, v); } catch {} }
+
     let currentMode = new URLSearchParams(window.location.search).get("mode");
-    let localPlayerId = localStorage.getItem(LS_ID);
-    let localPlayerName = localStorage.getItem(LS_NAME);
+    let localPlayerId = safeGetLS(LS_ID);
+    let localPlayerName = safeGetLS(LS_NAME);
     let selectedNum = null;
     let editingSubmission = false;
     let chartInstance = null;
@@ -1217,17 +1221,54 @@
     // =========================================================================
     // 6. プレイヤー操作ロジック
     // =========================================================================
+    function showEntryError(msg) {
+      const box = document.getElementById("p-entry-error");
+      if (!box) return;
+      if (!msg) {
+        box.classList.add("hidden");
+        box.textContent = "";
+      } else {
+        box.textContent = msg;
+        box.classList.remove("hidden");
+      }
+    }
+
     function playerJoin(e) {
       e.preventDefault();
       const input = document.getElementById("p-name-input");
+      const btn = document.getElementById("btn-p-join");
       const name = input.value.trim().slice(0, 20);
-      if (!name) return;
+      if (!name) {
+        showEntryError("ニックネームを入力してください。");
+        return;
+      }
+      if (isPlaceholderConfig) {
+        showEntryError("Firebase設定が未入力のため、この単体HTML版では接続できません。HTML内の firebaseConfig を書き換えるか、アプリの共有URLからご参加ください。");
+        return;
+      }
+      showEntryError("");
       if (!localPlayerId) {
         localPlayerId = "p_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
       }
       localPlayerName = name;
-      localStorage.setItem(LS_ID, localPlayerId);
-      localStorage.setItem(LS_NAME, name);
+      safeSetLS(LS_ID, localPlayerId);
+      safeSetLS(LS_NAME, name);
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "エントリー処理中...";
+      }
+
+      let finished = false;
+      const timer = setTimeout(() => {
+        if (finished) return;
+        finished = true;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "エントリーする";
+        }
+        showEntryError("Firebaseへの接続がタイムアウトしました。Realtime DatabaseのURLと公開ルールをご確認ください。");
+      }, 8000);
 
       ROOM_REF.child("players/" + localPlayerId).set({
         id: localPlayerId,
@@ -1235,7 +1276,25 @@
         score: (gameState.players[localPlayerId] && gameState.players[localPlayerId].score) || 0,
         lastRoundDelta: 0,
         joinedAt: Date.now()
-      }).then(() => render());
+      }).then(() => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "エントリーする";
+        }
+        render();
+      }).catch((err) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "エントリーする";
+        }
+        showEntryError("エントリーに失敗しました: " + (err && err.message ? err.message : "接続エラー"));
+      });
     }
 
     function playerSelectNumber(num) {
